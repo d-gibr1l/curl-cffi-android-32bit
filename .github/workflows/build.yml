@@ -1,0 +1,64 @@
+name: Build 32-bit Android curl_cffi wheels
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      curl_cffi_version:
+        description: "curl_cffi tag version (without leading v)"
+        default: "0.17.1"
+        required: true
+      curl_impersonate_version:
+        description: "lexiforest/curl-impersonate tag version (without leading v)"
+        default: "2.4.2"
+        required: true
+      cffi_version:
+        description: "cffi version on PyPI"
+        default: "2.0.0"
+        required: true
+      api_level:
+        description: "Android minimum API level"
+        default: "24"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-armeabi-v7a:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Build and verify armeabi-v7a wheels
+        env:
+          CURL_CFFI_VER: ${{ github.event.inputs.curl_cffi_version || '0.17.1' }}
+          CURL_IMPERSONATE_VER: ${{ github.event.inputs.curl_impersonate_version || '2.4.2' }}
+          CFFI_VER: ${{ github.event.inputs.cffi_version || '2.0.0' }}
+          API: ${{ github.event.inputs.api_level || '24' }}
+        run: |
+          bash build.sh
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: curl-cffi-android-armeabi-v7a-wheels
+          path: dist/*
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
